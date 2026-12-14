@@ -1,0 +1,27 @@
+# Java / Maven
+target/
+*.class
+*.jar
+
+# Node / React
+node_modules/
+dist/
+build/
+
+# Secrets i configuracio local
+.env
+*.env
+application-local.properties
+application-local.yml
+
+# Logs
+*.log
+
+# Fitxers pujats pels usuaris
+uploads/
+storage/
+
+# IDE
+.idea/
+.vscode/
+*.iml
