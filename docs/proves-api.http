@@ -12,7 +12,7 @@ POST {{host}}/api/auth/login
 Content-Type: application/json
 X-XSRF-TOKEN: {{csrf.response.body.$.token}}
 
-{ "email": "client@redline.test", "password": "{{$processEnv DEV_PASSWORD}}" }
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
 
 ### 4 · /me amb sessio. Espera: 200 amb el mateix usuari
 GET {{host}}/api/auth/me
@@ -35,7 +35,7 @@ X-XSRF-TOKEN: {{csrf.response.body.$.token}}
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
-{ "email": "client@redline.test", "password": "{{$processEnv DEV_PASSWORD}}" }
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
 
 ### 8 · Dades no valides (correu buit). Espera: 400 "Dades no vàlides"
 POST {{host}}/api/auth/login
