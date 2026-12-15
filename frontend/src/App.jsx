@@ -1,26 +1,16 @@
 import { useEffect, useState } from 'react'
-import { logout, getMe, getEngagements } from './api.js'
+import { logout, getMe } from './api.js'
 import LoginForm from './components/LoginForm.jsx'
 import Header from './components/Header.jsx'
-import EngagementTable from './components/EngagementTable.jsx'
+import ClientPage from './pages/ClientPage.jsx'
+import AuditorPage from './pages/AuditorPage.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 
-function EngagementList({ user, onLogout }) {
-  const [engagements, setEngagements] = useState([])
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    getEngagements()
-      .then(setEngagements)
-      .catch((err) => setError(err.message))
-  }, [])
-
-  return (
-    <div>
-      <h1>Encarrecs</h1>
-      <Header user={user} onLogout={onLogout} />
-      {error ? <p role="alert">{error}</p> : <EngagementTable engagements={engagements} />}
-    </div>
-  )
+function PageForRole({ role }) {
+  if (role === 'CLIENT') return <ClientPage />
+  if (role === 'AUDITOR') return <AuditorPage />
+  if (role === 'ADMIN') return <AdminPage />
+  return <p>Perfil desconegut.</p>
 }
 
 export default function App() {
@@ -41,5 +31,11 @@ export default function App() {
 
   if (checking) return <p>Carregant...</p>
   if (!user) return <LoginForm onLogged={setUser} />
-  return <EngagementList user={user} onLogout={handleLogout} />
+  return (
+    <div>
+      <h1>RedLine</h1>
+      <Header user={user} onLogout={handleLogout} />
+      <PageForRole role={user.role} />
+    </div>
+  )
 }
