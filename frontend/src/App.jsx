@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { logout, getMe, getEngagements } from './api.js'
 import LoginForm from './components/LoginForm.jsx'
+import Header from './components/Header.jsx'
+import EngagementTable from './components/EngagementTable.jsx'
 
 function EngagementList({ user, onLogout }) {
   const [engagements, setEngagements] = useState([])
@@ -15,40 +17,8 @@ function EngagementList({ user, onLogout }) {
   return (
     <div>
       <h1>Encarrecs</h1>
-      <p>
-        Sessio de {user.email} ({user.role}, {user.organizationName}){' '}
-        <button onClick={onLogout}>Sortir</button>
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {engagements.length === 0 && !error && <p>No hi ha cap encarrec.</p>}
-      {engagements.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>Id</th>
-              <th>Client</th>
-              <th>Tipus</th>
-              <th>Sistemes</th>
-              <th>Estat</th>
-              <th>Inici</th>
-              <th>Fi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {engagements.map((e) => (
-              <tr key={e.id}>
-                <td>{e.id}</td>
-                <td>{e.clientOrganizationName}</td>
-                <td>{e.auditType}</td>
-                <td>{e.systems}</td>
-                <td>{e.status}</td>
-                <td>{e.startDate}</td>
-                <td>{e.endDate}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <Header user={user} onLogout={onLogout} />
+      {error ? <p role="alert">{error}</p> : <EngagementTable engagements={engagements} />}
     </div>
   )
 }
