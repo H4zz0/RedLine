@@ -16,6 +16,9 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
+import com.redline.model.audit.AuditResult;
+import com.redline.model.audit.AuditService;
+
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -32,7 +35,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, AuditService audit) throws Exception {
         http
                 // CSRF actiu: el servidor posa la cookie XSRF-TOKEN i React la torna a la capcalera X-XSRF-TOKEN.
                 .csrf(csrf -> csrf
@@ -47,13 +50,24 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
+                        // S'executa abans de buidar la sessio, quan encara sabem qui surt.
+                        .addLogoutHandler((request, response, authentication) -> {
+                            Long userId = AuditActor.currentUserId();
+                            if (userId != null) {
+                                audit.log("LOGOUT", AuditResult.OK, userId, null, null, null);
+                            }
+                        })
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
                         .deleteCookies("JSESSIONID"))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, ex) ->
                                 JsonErrors.write(response, 401, "UNAUTHORIZED", "Cal iniciar sessió"))
-                        .accessDeniedHandler((request, response, ex) ->
-                                JsonErrors.write(response, 403, "FORBIDDEN", "No tens permís")));
+                        // Aqui arriben els 403 dels filtres, inclosa una peticio sense token CSRF.
+                        .accessDeniedHandler((request, response, ex) -> {
+                            audit.log("ACCESS_DENIED", AuditResult.DENIED, AuditActor.currentUserId(), null, null,
+                                    request.getMethod() + " " + request.getRequestURI());
+                            JsonErrors.write(response, 403, "FORBIDDEN", "No tens permís");
+                        }));
         return http.build();
     }
 }
