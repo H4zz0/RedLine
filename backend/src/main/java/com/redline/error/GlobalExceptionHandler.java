@@ -12,6 +12,12 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.redline.model.audit.AuditResult;
+import com.redline.model.audit.AuditService;
+import com.redline.security.AuditActor;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 /**
  * Tots els errors surten amb el mateix format i missatges genèrics.
  * El detall real (pila, SQL...) nomes va al log del servidor, mai al client.
@@ -21,14 +27,23 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private final AuditService audit;
+
+    public GlobalExceptionHandler(AuditService audit) {
+        this.audit = audit;
+    }
+
     // Mateix missatge si el correu no existeix i si la contrasenya es erronia (evita enumerar comptes).
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiError> credencials(AuthenticationException ex) {
         return resposta(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Credencials incorrectes");
     }
 
+    // Els 403 que surten dels controladors (per exemple un @PreAuthorize) tambe queden al registre.
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiError> sensepermis(AccessDeniedException ex) {
+    public ResponseEntity<ApiError> sensepermis(AccessDeniedException ex, HttpServletRequest request) {
+        audit.log("ACCESS_DENIED", AuditResult.DENIED, AuditActor.currentUserId(), null, null,
+                request.getMethod() + " " + request.getRequestURI());
         return resposta(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tens permís");
     }
 
