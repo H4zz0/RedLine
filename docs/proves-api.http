@@ -1,0 +1,99 @@
+@host = http://localhost:8080
+
+### 1 · Agafa el token CSRF (cal fer-ho abans de qualsevol POST). Espera: 200 amb {"token": "..."}
+# @name csrf
+GET {{host}}/api/csrf
+
+### 2 · /me sense sessio. Espera: 401 amb {"status":401,"error":"UNAUTHORIZED",...}
+GET {{host}}/api/auth/me
+
+### 3 · Login correcte (client). Espera: 200 amb id, email, role CLIENT, organizationId, organizationName
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 4 · /me amb sessio. Espera: 200 amb el mateix usuari
+GET {{host}}/api/auth/me
+
+### 5 · Contrasenya incorrecta. Espera: 401 "Credencials incorrectes"
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client@redline.test", "password": "contrasenya-equivocada" }
+
+### 6 · Correu que no existeix. Espera: 401 amb EXACTAMENT el mateix missatge que la 5
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "no-existeix@redline.test", "password": "contrasenya-equivocada" }
+
+### 7 · Login SENSE token CSRF. Espera: 403 "No tens permís"
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 8 · Dades no valides (correu buit). Espera: 400 "Dades no vàlides"
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "", "password": "" }
+
+### 9 · Logout. Espera: 204 sense cos
+POST {{host}}/api/auth/logout
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+### 10 · /me despres del logout. Espera: 401
+GET {{host}}/api/auth/me
+
+# ---------- Encarrecs per perfil (GET /api/engagements) ----------
+# Cal haver inserit els encarrecs de prova a app_db.
+# Si abans has fet el logout (la 9), torna a executar la 1: el logout esborra el token CSRF.
+
+### 11 · Encarrecs sense sessio. Espera: 401
+GET {{host}}/api/engagements
+
+### 12 · Login client. Despres, la 13 ha de tornar NOMES l'encarrec d'Empresa A
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 13 · Encarrecs del client
+GET {{host}}/api/engagements
+
+### 14 · Login client2. Despres, la 15 ha de tornar NOMES l'encarrec d'Empresa B
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client2@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 15 · Encarrecs del client2
+GET {{host}}/api/engagements
+
+### 16 · Login auditor. Despres, la 17 ha de tornar NOMES el que te assignat (Empresa A)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "auditor@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 17 · Encarrecs de l'auditor
+GET {{host}}/api/engagements
+
+### 18 · Login admin. Despres, la 19 ha de tornar TOTS dos
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "admin@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 19 · Encarrecs de l'admin
+GET {{host}}/api/engagements
