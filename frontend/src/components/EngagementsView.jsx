@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getEngagements } from '../api.js'
 import EngagementTable from './EngagementTable.jsx'
+import EngagementDetail from './EngagementDetail.jsx'
 
 export default function EngagementsView() {
   const [engagements, setEngagements] = useState([])
   const [error, setError] = useState('')
+  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
     getEngagements()
@@ -13,5 +15,6 @@ export default function EngagementsView() {
   }, [])
 
   if (error) return <p role="alert">{error}</p>
-  return <EngagementTable engagements={engagements} />
+  if (selected) return <EngagementDetail engagement={selected} onBack={() => setSelected(null)} />
+  return <EngagementTable engagements={engagements} onSelect={setSelected} />
 }
