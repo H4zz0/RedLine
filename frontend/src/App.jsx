@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { logout, getMe } from './api.js'
+import { logout, getMe, setOnUnauthorized } from './api.js'
 import LoginForm from './components/LoginForm.jsx'
 import Header from './components/Header.jsx'
 import ClientPage from './pages/ClientPage.jsx'
@@ -24,6 +24,12 @@ export default function App() {
       .finally(() => setChecking(false))
   }, [])
 
+  // Si el servidor diu 401 en qualsevol pantalla, tornem al login.
+  useEffect(() => {
+    setOnUnauthorized(() => setUser(null))
+    return () => setOnUnauthorized(null)
+  }, [])
+
   async function handleLogout() {
     await logout()
     setUser(null)
@@ -31,6 +37,7 @@ export default function App() {
 
   if (checking) return <p>Carregant...</p>
   if (!user) return <LoginForm onLogged={setUser} />
+
   return (
     <div>
       <h1>RedLine</h1>

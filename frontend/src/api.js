@@ -11,6 +11,12 @@ function readCookie(name) {
   return part ? decodeURIComponent(part.split('=')[1]) : null
 }
 
+let onUnauthorized = null
+
+export function setOnUnauthorized(callback) {
+  onUnauthorized = callback
+}
+
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json' }
   // Si el servidor ens ha donat un token CSRF, l'enviem a les peticions que modifiquen coses.
@@ -20,12 +26,23 @@ async function request(path, options = {}) {
   }
   const resp = await fetch('/api' + path, { credentials: 'include', headers, ...options })
   if (!resp.ok) {
+    // 401 fora del login i del /me: la sessio s'ha perdut, tornem al login.
+    if (resp.status === 401 && onUnauthorized && path !== '/auth/login' && path !== '/auth/me') {
+      onUnauthorized()
+    }
     let message = 'Error ' + resp.status
-    try {
-      const body = await resp.json()
-      message = body.message || message
-    } catch {
-      // la resposta no tenia cos JSON; ens quedem amb el missatge per defecte
+    if (resp.status === 403) {
+      message = 'No tens permis'
+    } else if (resp.status >= 500) {
+      // Mai mostrem detalls interns del servidor.
+      message = 'Error del servidor. Torna-ho a provar.'
+    } else {
+      try {
+        const body = await resp.json()
+        message = body.message || message
+      } catch {
+        // la resposta no tenia cos JSON; ens quedem amb el missatge per defecte
+      }
     }
     const err = new Error(message)
     err.status = resp.status
