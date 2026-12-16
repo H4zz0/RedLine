@@ -1,4 +1,4 @@
-export default function EngagementTable({ engagements }) {
+export default function EngagementTable({ engagements, onSelect }) {
   if (engagements.length === 0) {
     return <p>No hi ha cap encarrec.</p>
   }
@@ -14,6 +14,7 @@ export default function EngagementTable({ engagements }) {
           <th>Estat</th>
           <th>Inici</th>
           <th>Fi</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -26,6 +27,9 @@ export default function EngagementTable({ engagements }) {
             <td>{e.status}</td>
             <td>{e.startDate}</td>
             <td>{e.endDate}</td>
+            <td>
+              <button onClick={() => onSelect(e)}>Veure</button>
+            </td>
           </tr>
         ))}
       </tbody>
