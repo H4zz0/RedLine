@@ -2,7 +2,7 @@ import { mockUsers, mockEngagements, mockVulnerabilities, mockComments } from '.
 
 // true  = treballes amb dades inventades (no cal backend)
 // false = crides a l'API real de l'Hamza
-const USE_MOCK = true
+const USE_MOCK = false
 
 let mockSessionUser = null
 
