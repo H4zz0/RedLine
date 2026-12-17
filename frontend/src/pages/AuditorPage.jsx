@@ -4,7 +4,8 @@ export default function AuditorPage() {
   return (
     <section>
       <h2>Encarrecs assignats</h2>
-      <EngagementsView />
+      {/* Nomes l'auditor veu el formulari. Igualment, el servidor ho torna a comprovar (403). */}
+      <EngagementsView canAddVulnerabilities />
     </section>
   )
 }
