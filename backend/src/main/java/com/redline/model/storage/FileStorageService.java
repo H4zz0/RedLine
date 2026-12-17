@@ -1,0 +1,158 @@
+package com.redline.model.storage;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.redline.model.entity.Engagement;
+import com.redline.model.entity.FileKind;
+import com.redline.model.entity.FileRecord;
+import com.redline.model.entity.User;
+import com.redline.model.repository.FileRecordRepository;
+import com.redline.model.storage.FileRejectedException.Reason;
+
+/**
+ * Desa i llegeix els fitxers dels encarrecs (R04).
+ *
+ * - El directori es configura amb redline.storage.dir (variable d'entorn REDLINE_STORAGE_DIR) i ha de ser fora del repositori.
+ * - Al disc, cada fitxer es diu nomes amb un UUID generat pel servidor. El nom original es nomes una metadada
+ *   i mai forma part de la ruta, aixi no hi ha path traversal ni sobreescriptures.
+ * - Abans d'escriure es valida: mida, tipus (extensio + primers bytes) i quota de l'organitzacio.
+ * - Aquest servei no comprova permisos: qui el crida ja ha de saber que l'usuari pot tocar l'encarrec.
+ */
+@Service
+public class FileStorageService {
+
+	public static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
+	static final int MAX_ORIGINAL_NAME_LENGTH = 255;
+
+	private final FileRecordRepository fileRecords;
+	private final Path baseDir;
+	private final long organizationQuotaBytes;
+
+	public FileStorageService(FileRecordRepository fileRecords,
+			@Value("${redline.storage.dir}") String storageDir,
+			@Value("${redline.storage.org-quota-bytes:104857600}") long organizationQuotaBytes) {
+		this.fileRecords = fileRecords;
+		this.baseDir = Path.of(storageDir).toAbsolutePath().normalize();
+		this.organizationQuotaBytes = organizationQuotaBytes;
+		try {
+			Files.createDirectories(baseDir);
+		}
+		catch (IOException e) {
+			throw new IllegalStateException("No es pot crear el directori de fitxers configurat a redline.storage.dir", e);
+		}
+	}
+
+	/**
+	 * Valida el fitxer, el desa al disc amb un nom UUID i en guarda les metadades a la taula files.
+	 *
+	 * @throws FileRejectedException si el fitxer no passa la validacio (no s'escriu res)
+	 */
+	@Transactional
+	public FileRecord store(Engagement engagement, FileKind kind, String originalName, byte[] content, User uploadedBy) {
+		if (content == null || content.length == 0) {
+			throw new FileRejectedException(Reason.EMPTY);
+		}
+		if (content.length > MAX_FILE_BYTES) {
+			throw new FileRejectedException(Reason.TOO_LARGE);
+		}
+
+		String cleanName = cleanOriginalName(originalName);
+		AllowedFileType type = AllowedFileType.fromFileName(cleanName)
+				.filter(t -> AllowedFileType.allowedFor(kind).contains(t))
+				.orElseThrow(() -> new FileRejectedException(Reason.TYPE_NOT_ALLOWED));
+		if (!type.matches(content)) {
+			throw new FileRejectedException(Reason.CONTENT_MISMATCH);
+		}
+
+		long used = fileRecords.sumSizeByOrganizationId(engagement.getClientOrg().getId());
+		if (used + content.length > organizationQuotaBytes) {
+			throw new FileRejectedException(Reason.QUOTA_EXCEEDED);
+		}
+
+		UUID internalName = UUID.randomUUID();
+		Path target = pathFor(internalName);
+		try {
+			// CREATE_NEW: si per algun motiu ja existis, falla en lloc de sobreescriure.
+			Files.write(target, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException("No s'ha pogut desar el fitxer", e);
+		}
+
+		try {
+			return fileRecords.save(new FileRecord(engagement, kind, internalName, cleanName, type.mimeType(),
+					content.length, sha256(content), uploadedBy));
+		}
+		catch (RuntimeException e) {
+			// Si no es poden desar les metadades, no deixem un fitxer orfe al disc.
+			deleteQuietly(target);
+			throw e;
+		}
+	}
+
+	/** Llegeix el contingut d'un fitxer ja desat. Qui crida ja ha comprovat el permis (E04). */
+	public byte[] read(FileRecord fileRecord) {
+		try {
+			return Files.readAllBytes(pathFor(fileRecord.getInternalName()));
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException("No s'ha pogut llegir el fitxer", e);
+		}
+	}
+
+	/** Ruta al disc a partir del nom intern. Sempre dins del directori base. */
+	Path pathFor(UUID internalName) {
+		Path path = baseDir.resolve(internalName.toString()).normalize();
+		if (!baseDir.equals(path.getParent())) {
+			throw new IllegalStateException("Ruta de fitxer fora del directori de fitxers");
+		}
+		return path;
+	}
+
+	/** Nomes el nom final (sense carpetes), sense caracters de control i com a maxim 255 caracters. */
+	static String cleanOriginalName(String originalName) {
+		if (originalName == null) {
+			return "fitxer";
+		}
+		String name = originalName;
+		int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+		if (slash >= 0) {
+			name = name.substring(slash + 1);
+		}
+		name = name.replaceAll("\\p{Cntrl}", "").strip();
+		if (name.isEmpty()) {
+			return "fitxer";
+		}
+		return name.length() > MAX_ORIGINAL_NAME_LENGTH ? name.substring(name.length() - MAX_ORIGINAL_NAME_LENGTH) : name;
+	}
+
+	static String sha256(byte[] content) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+		}
+		catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException("SHA-256 no disponible", e);
+		}
+	}
+
+	private static void deleteQuietly(Path path) {
+		try {
+			Files.deleteIfExists(path);
+		}
+		catch (IOException ignored) {
+			// No es pot fer res mes; l'error original es el que importa.
+		}
+	}
+}
