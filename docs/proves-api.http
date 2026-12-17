@@ -97,3 +97,113 @@ X-XSRF-TOKEN: {{csrf.response.body.$.token}}
 
 ### 19 · Encarrecs de l'admin
 GET {{host}}/api/engagements
+
+# ---------- R02: crear, assignar auditors i canviar d'estat ----------
+# Abans, torna a executar la 1 (token CSRF). Es fan per ordre: cada pas depen de l'anterior.
+
+### 20 · Login client
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 21 · El client crea un encarrec. Espera: 201, estat SOLICITAT i organitzacio Empresa A
+# @name nouEncarrec
+POST {{host}}/api/engagements
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditType": "Pentest API", "systems": "api.empresa-a.test", "startDate": "2027-03-01", "endDate": "2027-03-15" }
+
+### 22 · Dates al reves. Espera: 400
+POST {{host}}/api/engagements
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditType": "Pentest API", "systems": "api.empresa-a.test", "startDate": "2027-03-15", "endDate": "2027-03-01" }
+
+### 23 · E06: el client intenta assignar auditors. Espera: 403
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/auditors
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditorIds": [3] }
+
+### 24 · Login auditor
+# @name loginAuditor
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "auditor@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 25 · E06: l'auditor intenta assignar-se ell mateix. Espera: 403
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/auditors
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditorIds": [{{loginAuditor.response.body.$.id}}] }
+
+### 26 · Login admin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "admin@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 27 · L'admin assigna un id que no es d'un auditor (el client). Espera: 400 i no canvia res
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/auditors
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditorIds": [1] }
+
+### 28 · L'admin assigna l'auditor. Espera: 200 i estat ABAST_ACORDAT
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/auditors
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditorIds": [{{loginAuditor.response.body.$.id}}] }
+
+### 29 · E02: l'admin intenta posar-lo en execucio (nomes ho pot fer l'auditor). Espera: 400
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/status
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "status": "EN_EXECUCIO" }
+
+### 30 · Login auditor un altre cop
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "auditor@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 31 · E02: l'auditor intenta saltar-se un pas (directe a informe lliurat). Espera: 400
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/status
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "status": "INFORME_LLIURAT" }
+
+### 32 · L'auditor assignat el posa en execucio. Espera: 200 i estat EN_EXECUCIO
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/status
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "status": "EN_EXECUCIO" }
+
+### 33 · Un estat que no existeix. Espera: 400
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/status
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "status": "HACKEJAT" }
+
+### 34 · Un encarrec que no existeix. Espera: 404
+PUT {{host}}/api/engagements/999999/status
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "status": "EN_EXECUCIO" }

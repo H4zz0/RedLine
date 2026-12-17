@@ -11,6 +11,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.redline.model.audit.AuditResult;
 import com.redline.model.audit.AuditService;
@@ -47,7 +48,9 @@ public class GlobalExceptionHandler {
         return resposta(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tens permís");
     }
 
-    @ExceptionHandler({ MethodArgumentNotValidException.class, HttpMessageNotReadableException.class })
+    // Tambe un id de l'URL que no es un numero (/api/engagements/abc): es culpa de la peticio, no un error intern.
+    @ExceptionHandler({ MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class })
     public ResponseEntity<ApiError> dadesNoValides(Exception ex) {
         return resposta(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Dades no vàlides");
     }
