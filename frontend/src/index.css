@@ -265,3 +265,74 @@ section > p {
   color: var(--text-2);
   background: #2c2c30;
 }
+/* ---- Formularis dins del detall (vulnerabilitats i comentaris) ---- */
+
+form.inline-form {
+  max-width: none;
+  margin: 16px 0 0;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+form.inline-form h4 {
+  margin-top: 0;
+}
+
+form.inline-form label {
+  margin-bottom: 12px;
+}
+
+form.inline-form button {
+  width: auto;
+}
+
+form textarea,
+form select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+  padding: 9px 12px;
+  font: inherit;
+  color: var(--text);
+  background: #111113;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+form textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+form textarea:focus,
+form select:focus {
+  outline: none;
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.25);
+}
+
+.comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comments li {
+  margin-bottom: 8px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.comments p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.comment-meta {
+  font-size: 12px;
+  color: var(--text-2);
+}
