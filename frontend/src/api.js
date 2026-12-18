@@ -126,6 +126,38 @@ export async function getEngagements() {
   return request('/engagements')
 }
 
+export async function assignAuditors(engagementId, auditorIds) {
+  if (USE_MOCK) {
+    const { u, e } = mockCheckAccess(engagementId)
+    if (u.role !== 'ADMIN') throw mockError(403, 'No tens permis')
+    e.assignedAuditorIds = auditorIds
+    e.status = 'ABAST_ACORDAT'
+    return e
+  }
+  return request('/engagements/' + engagementId + '/auditors', {
+    method: 'PUT',
+    body: JSON.stringify({ auditorIds }),
+  })
+}
+
+export async function createEngagement(data) {
+  if (USE_MOCK) {
+    const u = mockSessionUser
+    if (!u) throw mockError(401, 'No hi ha sessio')
+    if (u.role !== 'CLIENT') throw mockError(403, 'No tens permis')
+    const created = {
+      id: mockEngagements.length + 1,
+      clientOrganizationName: u.organizationName,
+      ...data,
+      status: 'SOLICITAT',
+      assignedAuditorIds: [],
+    }
+    mockEngagements.push(created)
+    return created
+  }
+  return request('/engagements', { method: 'POST', body: JSON.stringify(data) })
+}
+
 // ---- Vulnerabilitats (R03) ----
 
 export async function getVulnerabilities(engagementId) {
