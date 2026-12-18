@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.redline.model.audit.AuditResult;
+import com.redline.model.audit.AuditService;
 import com.redline.model.entity.Engagement;
 import com.redline.model.entity.EngagementStatus;
 import com.redline.model.entity.User;
@@ -23,10 +25,13 @@ public class EngagementService {
 
     private final EngagementRepository engagements;
     private final UserRepository users;
+    // L'auditoria va per la seva propia connexio: un FAIL queda registrat encara que la transaccio es desfaci.
+    private final AuditService audit;
 
-    public EngagementService(EngagementRepository engagements, UserRepository users) {
+    public EngagementService(EngagementRepository engagements, UserRepository users, AuditService audit) {
         this.engagements = engagements;
         this.users = users;
+        this.audit = audit;
     }
 
     // El filtre es decideix aqui amb les dades de la sessio, mai amb res que envii el navegador.
@@ -53,7 +58,7 @@ public class EngagementService {
                 .orElseThrow(() -> new AccessDeniedException("L'usuari de la sessio ja no existeix"));
         Engagement engagement = engagements.save(new Engagement(creator.getOrganization(), creator,
                 request.auditType().strip(), request.systems().strip(), request.startDate(), request.endDate()));
-        // Oscar (casella 8): registrar aqui ENGAGEMENT_CREATE OK amb l'id de l'usuari i de l'encarrec.
+        audit.log("ENGAGEMENT_CREATE", AuditResult.OK, user.id(), engagement.getId(), null, null);
         return EngagementResponse.from(engagement);
     }
 
@@ -73,13 +78,14 @@ public class EngagementService {
         List<User> auditors = users.findAllById(ids);
         // Si algun id no existeix o no es d'un auditor, no s'assigna res.
         if (auditors.size() != ids.size() || auditors.stream().anyMatch(a -> a.getRole() != UserRole.AUDITOR)) {
-            // Oscar (casella 8): registrar aqui ENGAGEMENT_ASSIGN FAIL (auditors no valids).
+            audit.log("ENGAGEMENT_ASSIGN", AuditResult.FAIL, user.id(), engagementId, null,
+                    "auditors no valids " + ids);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
 
         auditors.forEach(engagement::addAuditor);
         engagement.setStatus(EngagementStatus.ABAST_ACORDAT);
-        // Oscar (casella 8): registrar aqui ENGAGEMENT_ASSIGN OK amb els ids dels auditors.
+        audit.log("ENGAGEMENT_ASSIGN", AuditResult.OK, user.id(), engagementId, null, "auditors " + ids);
         return EngagementResponse.from(engagement);
     }
 
@@ -99,7 +105,7 @@ public class EngagementService {
 
         EngagementStatus from = engagement.getStatus();
         engagement.setStatus(to);
-        // Oscar (casella 8): registrar aqui ENGAGEMENT_STATUS OK amb el canvi (from -> to).
+        audit.log("ENGAGEMENT_STATUS", AuditResult.OK, user.id(), engagementId, null, from + " -> " + to);
         return EngagementResponse.from(engagement);
     }
 
@@ -121,7 +127,8 @@ public class EngagementService {
     }
 
     private void rejectTransition(UserAccount user, Engagement engagement, EngagementStatus to) {
-        // Oscar (casella 8): registrar aqui ENGAGEMENT_STATUS FAIL amb el canvi que s'ha intentat.
+        audit.log("ENGAGEMENT_STATUS", AuditResult.FAIL, user.id(), engagement.getId(), null,
+                engagement.getStatus() + " -> " + to);
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
 }
