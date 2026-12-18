@@ -2,8 +2,11 @@ import { useState } from 'react'
 import VulnerabilityList from './VulnerabilityList.jsx'
 import VulnerabilityForm from './VulnerabilityForm.jsx'
 import CommentsSection from './CommentsSection.jsx'
+import AssignAuditorsForm from './AssignAuditorsForm.jsx'
 
-export default function EngagementDetail({ engagement, onBack, canAddVulnerabilities }) {
+export default function EngagementDetail({ engagement, onBack, canAddVulnerabilities, canAssignAuditors }) {
+  // L'encarrec pot canviar (per exemple, d'estat en assignar auditors).
+  const [current, setCurrent] = useState(engagement)
   // Quan canvia, la llista de vulnerabilitats es torna a carregar.
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -11,17 +14,18 @@ export default function EngagementDetail({ engagement, onBack, canAddVulnerabili
     <section>
       <button onClick={onBack}>Tornar</button>
       <h3>
-        Encarrec {engagement.id}: {engagement.auditType}
+        Encarrec {current.id}: {current.auditType}
       </h3>
       <p>
-        Client: {engagement.clientOrganizationName} · Sistemes: {engagement.systems} · Estat: {engagement.status}
+        Client: {current.clientOrganizationName} · Sistemes: {current.systems} · Estat: {current.status}
       </p>
+      {canAssignAuditors && <AssignAuditorsForm engagementId={current.id} onAssigned={setCurrent} />}
       <h4>Vulnerabilitats</h4>
-      <VulnerabilityList key={reloadKey} engagementId={engagement.id} />
+      <VulnerabilityList key={reloadKey} engagementId={current.id} />
       {canAddVulnerabilities && (
-        <VulnerabilityForm engagementId={engagement.id} onCreated={() => setReloadKey(reloadKey + 1)} />
+        <VulnerabilityForm engagementId={current.id} onCreated={() => setReloadKey(reloadKey + 1)} />
       )}
-      <CommentsSection engagementId={engagement.id} />
+      <CommentsSection engagementId={current.id} />
     </section>
   )
 }

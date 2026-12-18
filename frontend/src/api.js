@@ -126,6 +126,20 @@ export async function getEngagements() {
   return request('/engagements')
 }
 
+export async function assignAuditors(engagementId, auditorIds) {
+  if (USE_MOCK) {
+    const { u, e } = mockCheckAccess(engagementId)
+    if (u.role !== 'ADMIN') throw mockError(403, 'No tens permis')
+    e.assignedAuditorIds = auditorIds
+    e.status = 'ABAST_ACORDAT'
+    return e
+  }
+  return request('/engagements/' + engagementId + '/auditors', {
+    method: 'PUT',
+    body: JSON.stringify({ auditorIds }),
+  })
+}
+
 export async function createEngagement(data) {
   if (USE_MOCK) {
     const u = mockSessionUser
