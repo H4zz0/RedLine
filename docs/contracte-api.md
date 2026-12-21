@@ -72,7 +72,7 @@ Qui el crida determina què veu (ho decideix el servidor, mai el navegador):
 
     { "auditorIds": [3] }
 
-200: l'encàrrec, ara en estat `ABAST_ACORDAT`. 403 si no és ADMIN (**amenaça E06**). 404 si no existeix.
+200: l'encàrrec, ara en estat `ABAST_ACORDAT`. 403 si no és ADMIN (**amenaça E06**). 404 si no existeix. 400 si l'encàrrec ja no és `SOLICITAT` o algun id no és d'un auditor; el rebuig queda al registre com a `ENGAGEMENT_ASSIGN` amb resultat `FAIL`.
 
 ### PUT /api/engagements/{id}/status
 
@@ -94,6 +94,10 @@ Qui el crida determina què veu (ho decideix el servidor, mai el navegador):
 ### GET i POST /api/engagements/{id}/comments
 
 POST entrada `{ "body": "text" }`. El text es guarda i es mostra sempre **com a text**, mai com a HTML (**amenaça E08**).
+
+### GET /api/users?role=AUDITOR   (només ADMIN)
+
+200: llista `[ { "id": 3, "email": "auditor@redline.test" } ]` ordenada per correu. Mai el hash ni altres dades. 403 si no és ADMIN. 400 si el rol no existeix. Serveix perquè l'admin triï els auditors d'un desplegable (E5).
 
 ## Comptes de mostra (només perfil `dev`, els crea el backend en arrencar)
 
