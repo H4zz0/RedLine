@@ -1,7 +1,6 @@
 package com.redline.access;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,7 +24,7 @@ public class EngagementAccess {
         Engagement engagement = engagements.findById(engagementId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!canSee(engagement, user)) {
-            throw new AccessDeniedException("Sense acces a l'encarrec");
+            throw new EngagementAccessDeniedException(engagementId);
         }
         return engagement;
     }

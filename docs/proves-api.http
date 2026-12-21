@@ -289,3 +289,31 @@ Content-Type: application/pdf
 
 MZ executable fals
 --RedLineBoundary--
+
+# ---------- E5: llista d'auditors per a l'admin ----------
+# Ve de la 43 amb la sessio de l'auditor.
+
+### 44 · L'auditor demana la llista d'usuaris. Espera: 403 i ACCESS_DENIED al registre
+GET {{host}}/api/users?role=AUDITOR
+
+### 45 · Login admin
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "admin@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 46 · L'admin demana els auditors. Espera: 200 amb id i correu, sense cap hash
+GET {{host}}/api/users?role=AUDITOR
+
+### 47 · Un rol que no existeix. Espera: 400
+GET {{host}}/api/users?role=HACKER
+
+# ---------- E4 i E7 ----------
+
+### 48 · E4: l'admin torna a assignar un encarrec que ja no es SOLICITAT. Espera: 400 i ENGAGEMENT_ASSIGN FAIL al registre
+PUT {{host}}/api/engagements/{{nouEncarrec.response.body.$.id}}/auditors
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "auditorIds": [3] }
