@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import com.redline.access.EngagementAccessDeniedException;
 import com.redline.model.audit.AuditResult;
 import com.redline.model.audit.AuditService;
 import com.redline.security.AuditActor;
@@ -41,9 +42,11 @@ public class GlobalExceptionHandler {
     }
 
     // Els 403 que surten dels controladors (per exemple un @PreAuthorize) tambe queden al registre.
+    // Si el 403 es d'un encarrec concret, en guardem l'id (E7) per poder veure quins encarrecs s'intenten obrir.
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiError> sensepermis(AccessDeniedException ex, HttpServletRequest request) {
-        audit.log("ACCESS_DENIED", AuditResult.DENIED, AuditActor.currentUserId(), null, null,
+        Long engagementId = ex instanceof EngagementAccessDeniedException denied ? denied.getEngagementId() : null;
+        audit.log("ACCESS_DENIED", AuditResult.DENIED, AuditActor.currentUserId(), engagementId, null,
                 request.getMethod() + " " + request.getRequestURI());
         return resposta(HttpStatus.FORBIDDEN, "FORBIDDEN", "No tens permís");
     }
