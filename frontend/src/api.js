@@ -86,6 +86,11 @@ export async function login(email, password) {
     mockSessionUser = user
     return user
   }
+  // E1: despres d'un logout la cookie XSRF-TOKEN ja no hi es.
+  // Un GET qualsevol fa que el servidor en doni una de nova. Pot tornar 401: no passa res.
+  if (!readCookie('XSRF-TOKEN')) {
+    await fetch('/api/auth/me', { credentials: 'include' })
+  }
   return request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) })
 }
 
@@ -137,6 +142,18 @@ export async function assignAuditors(engagementId, auditorIds) {
   return request('/engagements/' + engagementId + '/auditors', {
     method: 'PUT',
     body: JSON.stringify({ auditorIds }),
+  })
+}
+
+export async function changeStatus(engagementId, status) {
+  if (USE_MOCK) {
+    const { e } = mockCheckAccess(engagementId)
+    e.status = status
+    return e
+  }
+  return request('/engagements/' + engagementId + '/status', {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
   })
 }
 

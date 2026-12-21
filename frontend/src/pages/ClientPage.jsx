@@ -2,6 +2,9 @@ import { useState } from 'react'
 import EngagementsView from '../components/EngagementsView.jsx'
 import RequestEngagementForm from '../components/RequestEngagementForm.jsx'
 
+// Canvi d'estat que pot fer el client de l'encarrec.
+const CLIENT_ACTIONS = [{ from: 'INFORME_LLIURAT', to: 'TANCAT', label: 'Tancar' }]
+
 export default function ClientPage() {
   const [showForm, setShowForm] = useState(false)
   // Quan canvia, la llista d'encarrecs es torna a carregar.
@@ -20,7 +23,7 @@ export default function ClientPage() {
       ) : (
         <button onClick={() => setShowForm(true)}>Demanar auditoria</button>
       )}
-      <EngagementsView key={reloadKey} />
+      <EngagementsView key={reloadKey} statusActions={CLIENT_ACTIONS} />
     </section>
   )
 }

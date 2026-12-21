@@ -3,7 +3,11 @@ import { getEngagements } from '../api.js'
 import EngagementTable from './EngagementTable.jsx'
 import EngagementDetail from './EngagementDetail.jsx'
 
-export default function EngagementsView({ canAddVulnerabilities = false, canAssignAuditors = false }) {
+export default function EngagementsView({
+  canAddVulnerabilities = false,
+  canAssignAuditors = false,
+  statusActions = [],
+}) {
   const [engagements, setEngagements] = useState([])
   const [error, setError] = useState('')
   const [selected, setSelected] = useState(null)
@@ -24,6 +28,7 @@ export default function EngagementsView({ canAddVulnerabilities = false, canAssi
         onBack={() => setSelected(null)}
         canAddVulnerabilities={canAddVulnerabilities}
         canAssignAuditors={canAssignAuditors}
+        statusActions={statusActions}
       />
     )
   }
