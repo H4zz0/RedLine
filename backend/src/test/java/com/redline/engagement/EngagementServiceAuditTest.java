@@ -3,7 +3,9 @@ package com.redline.engagement;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.redline.access.EngagementAccess;
+import com.redline.access.EngagementAccessDeniedException;
 import com.redline.model.audit.AuditResult;
 import com.redline.model.audit.AuditService;
 import com.redline.model.entity.Engagement;
@@ -51,7 +55,7 @@ class EngagementServiceAuditTest {
 		engagements = mock(EngagementRepository.class);
 		users = mock(UserRepository.class);
 		audit = mock(AuditService.class);
-		service = new EngagementService(engagements, users, audit);
+		service = new EngagementService(engagements, users, audit, new EngagementAccess(engagements));
 
 		client = withId(new Organization("Empresa A", OrganizationType.CLIENT), 2L);
 		Organization consultora = withId(new Organization("Consultora", OrganizationType.CONSULTORA), 1L);
@@ -113,6 +117,30 @@ class EngagementServiceAuditTest {
 				new ChangeStatusRequest(EngagementStatus.TANCAT))).isInstanceOf(ResponseStatusException.class);
 
 		verify(audit).log("ENGAGEMENT_STATUS", AuditResult.FAIL, 99L, ENGAGEMENT_ID, null, "SOLICITAT -> TANCAT");
+		assertThat(engagement.getStatus()).isEqualTo(EngagementStatus.SOLICITAT);
+	}
+
+	// E4: si l'encarrec ja no es SOLICITAT, el rebuig queda com a assignacio i no com a canvi d'estat.
+	@Test
+	void assignarUnEncarrecJaAcordatRegistraAssignFail() {
+		engagement.setStatus(EngagementStatus.ABAST_ACORDAT);
+
+		assertThatThrownBy(() -> service.assignAuditors(ENGAGEMENT_ID, admin(),
+				new AssignAuditorsRequest(List.of(3L)))).isInstanceOf(ResponseStatusException.class);
+
+		verify(audit).log("ENGAGEMENT_ASSIGN", AuditResult.FAIL, 99L, ENGAGEMENT_ID, null, "estat ABAST_ACORDAT");
+		verify(audit, never()).log(eq("ENGAGEMENT_STATUS"), any(), any(), any(), any(), any());
+	}
+
+	// E7 i R02 amb EngagementAccess: un client d'una altra empresa rep el 403 amb l'id de l'encarrec.
+	@Test
+	void clientDUnaAltraEmpresaNoPotCanviarLEstat() {
+		UserAccount altreClient = new UserAccount(5L, "client2@redline.test", "x", "CLIENT", 7L, "Empresa B");
+
+		assertThatThrownBy(() -> service.changeStatus(ENGAGEMENT_ID, altreClient,
+				new ChangeStatusRequest(EngagementStatus.TANCAT)))
+				.isInstanceOfSatisfying(EngagementAccessDeniedException.class,
+						ex -> assertThat(ex.getEngagementId()).isEqualTo(ENGAGEMENT_ID));
 		assertThat(engagement.getStatus()).isEqualTo(EngagementStatus.SOLICITAT);
 	}
 
