@@ -207,3 +207,85 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{csrf.response.body.$.token}}
 
 { "status": "EN_EXECUCIO" }
+
+# ---------- E9 i E04: pujar, llistar i baixar fitxers ----------
+# Abans, torna a executar la 1 (token CSRF). Es fan per ordre. L'encarrec 1 es el d'Empresa A de les dades de mostra.
+
+### 35 · Login client
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 36 · El client puja l'autoritzacio (PDF). Espera: 201 amb id, kind AUTORITZACIO i sense ruta interna
+# @name pujada
+POST {{host}}/api/engagements/1/files
+Content-Type: multipart/form-data; boundary=RedLineBoundary
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+--RedLineBoundary
+Content-Disposition: form-data; name="kind"
+
+AUTORITZACIO
+--RedLineBoundary
+Content-Disposition: form-data; name="file"; filename="autoritzacio.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 autoritzacio de prova
+--RedLineBoundary--
+
+### 37 · El client llista els fitxers de l'encarrec. Espera: 200 amb el fitxer de la 36
+GET {{host}}/api/engagements/1/files
+
+### 38 · El client baixa el fitxer. Espera: 200, Content-Disposition attachment i X-Content-Type-Options nosniff
+GET {{host}}/api/files/{{pujada.response.body.$.id}}
+
+### 39 · El client intenta pujar un INFORME (nomes ho pot fer l'auditor assignat). Espera: 403
+POST {{host}}/api/engagements/1/files
+Content-Type: multipart/form-data; boundary=RedLineBoundary
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+--RedLineBoundary
+Content-Disposition: form-data; name="kind"
+
+INFORME
+--RedLineBoundary
+Content-Disposition: form-data; name="file"; filename="informe.pdf"
+Content-Type: application/pdf
+
+%PDF-1.4 informe fals
+--RedLineBoundary--
+
+### 40 · Login client2 (Empresa B)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "client2@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 41 · E04: client2 intenta baixar el fitxer d'Empresa A. Espera: 403 i ACCESS_DENIED a audit_log
+GET {{host}}/api/files/{{pujada.response.body.$.id}}
+
+### 42 · Login auditor
+POST {{host}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+{ "email": "auditor@redline.test", "password": "{{$processEnv REDLINE_SEED_PASSWORD}}" }
+
+### 43 · Un executable amb nom .pdf. Espera: 400 "El contingut del fitxer no correspon a la seva extensio."
+POST {{host}}/api/engagements/1/files
+Content-Type: multipart/form-data; boundary=RedLineBoundary
+X-XSRF-TOKEN: {{csrf.response.body.$.token}}
+
+--RedLineBoundary
+Content-Disposition: form-data; name="kind"
+
+INFORME
+--RedLineBoundary
+Content-Disposition: form-data; name="file"; filename="programa.pdf"
+Content-Type: application/pdf
+
+MZ executable fals
+--RedLineBoundary--
