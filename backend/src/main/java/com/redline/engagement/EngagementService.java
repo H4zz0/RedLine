@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.redline.access.EngagementAccess;
+import com.redline.access.EngagementAccessDeniedException;
 import com.redline.model.audit.AuditResult;
 import com.redline.model.audit.AuditService;
 import com.redline.model.entity.Engagement;
@@ -27,11 +29,15 @@ public class EngagementService {
     private final UserRepository users;
     // L'auditoria va per la seva propia connexio: un FAIL queda registrat encara que la transaccio es desfaci.
     private final AuditService audit;
+    // El mateix control d'acces que fan servir vulnerabilitats i comentaris: una sola regla per a tot l'encarrec.
+    private final EngagementAccess access;
 
-    public EngagementService(EngagementRepository engagements, UserRepository users, AuditService audit) {
+    public EngagementService(EngagementRepository engagements, UserRepository users, AuditService audit,
+            EngagementAccess access) {
         this.engagements = engagements;
         this.users = users;
         this.audit = audit;
+        this.access = access;
     }
 
     // El filtre es decideix aqui amb les dades de la sessio, mai amb res que envii el navegador.
@@ -66,12 +72,15 @@ public class EngagementService {
     @Transactional
     public EngagementResponse assignAuditors(Long engagementId, UserAccount user, AssignAuditorsRequest request) {
         if (!"ADMIN".equals(user.role())) {
-            throw new AccessDeniedException("Nomes l'admin assigna auditors");
+            throw new EngagementAccessDeniedException(engagementId);
         }
-        Engagement engagement = load(engagementId);
+        Engagement engagement = access.loadIfAllowed(engagementId, user);
         Actor actor = actorFor(engagement, user);
+        // E4: el rebuig es registra com a assignacio, que es el que l'admin intentava fer.
         if (!EngagementTransitions.isAllowed(engagement.getStatus(), EngagementStatus.ABAST_ACORDAT, actor)) {
-            rejectTransition(user, engagement, EngagementStatus.ABAST_ACORDAT);
+            audit.log("ENGAGEMENT_ASSIGN", AuditResult.FAIL, user.id(), engagementId, null,
+                    "estat " + engagement.getStatus());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
 
         Set<Long> ids = new LinkedHashSet<>(request.auditorIds());
@@ -92,10 +101,7 @@ public class EngagementService {
     // E02: l'estat nomes avanca pas a pas i nomes qui toca. Qualsevol altra cosa es 400 i la base no canvia.
     @Transactional
     public EngagementResponse changeStatus(Long engagementId, UserAccount user, ChangeStatusRequest request) {
-        Engagement engagement = load(engagementId);
-        if (!canSee(engagement, user)) {
-            throw new AccessDeniedException("Sense acces a l'encarrec");
-        }
+        Engagement engagement = access.loadIfAllowed(engagementId, user);
         EngagementStatus to = request.status();
         // Acordar l'abast nomes es fa assignant auditors, aixi l'encarrec mai queda acordat sense ningu.
         if (to == EngagementStatus.ABAST_ACORDAT
@@ -109,21 +115,11 @@ public class EngagementService {
         return EngagementResponse.from(engagement);
     }
 
-    private Engagement load(Long engagementId) {
-        return engagements.findById(engagementId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-    }
-
     // Les dades de l'Actor surten de la base i de la sessio, mai de la peticio.
     private Actor actorFor(Engagement engagement, UserAccount user) {
-        boolean assigned = engagement.getAuditors().stream().anyMatch(a -> a.getId().equals(user.id()));
+        boolean assigned = access.isAssignedAuditor(engagement, user);
         boolean owner = engagement.getClientOrg().getId().equals(user.organizationId());
         return new Actor(user.role(), assigned, owner);
-    }
-
-    private boolean canSee(Engagement engagement, UserAccount user) {
-        Actor actor = actorFor(engagement, user);
-        return actor.isAdmin() || actor.isAssignedAuditor() || actor.isOwnerClient();
     }
 
     private void rejectTransition(UserAccount user, Engagement engagement, EngagementStatus to) {
