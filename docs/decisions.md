@@ -1,6 +1,6 @@
 # Decisions tècniques · RedLine (AA1.2)
 
-Per a cada decisió expliquem el context, les alternatives que vam valorar, per què vam triar la que hi ha, com ho vam comprovar i quin límit té. Les decisions estan agrupades per qui se'n va encarregar, perquè es vegi l'aportació de cadascú. Al final hi ha les que vam prendre en equip.
+Per a cada decisió expliquem el context, les alternatives que vam valorar, per què vam triar la que hi ha, com ho vam comprovar i quin límit té. Les decisions estan agrupades per qui se'n va encarregar, perquè es vegi l'aportació de cadascú. La part del Nico de N1 a N3 la va escriure ell. Al final hi ha les que vam prendre en equip.
 
 Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a aquesta edició. Ho expliquem al document de metodologia d'IA.
 
@@ -132,7 +132,7 @@ Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a 
 
 **Verificació.** `FileStorageServiceTest` comprova que un nom amb carpetes queda net, que no se sobreescriu cap fitxer (`CREATE_NEW`) i que, si falla desar les metadades, s'esborra el fitxer del disc.
 
-**Límit.** Encara no hi ha endpoints per pujar i baixar (E9, previst per al 21/12). Els fitxers estan en clar al disc fins que tinguem el control criptogràfic C01. Si s'esborra un encàrrec, s'esborren les metadades però no el fitxer del disc.
+**Límit.** Els endpoints per pujar i baixar (E9) hi són des del 21/12, i la baixada comprova el propietari (E04, `FileServiceTest`). Els fitxers estan en clar al disc fins que tinguem el control criptogràfic C01. Si s'esborra un encàrrec, s'esborren les metadades però no el fitxer del disc.
 
 ### O4. Validació del tipus pel contingut, mida màxima i quota
 
@@ -185,7 +185,89 @@ Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a 
 
 ## Nico · vista, vulnerabilitats i comentaris
 
-### N1. React amb Vite i proxy cap a l'API
+### N1. E08: rebuig d'etiquetes HTML als comentaris
+
+**Context.**
+
+A partir de l'amenaça E08 de l'AA1.1, vam identificar el risc que un usuari introduís etiquetes HTML o JavaScript en els comentaris. Si aquest contingut s'interpretés com a HTML, podria provocar un atac XSS i executar codi al navegador d'altres usuaris.
+
+**Alternatives.**
+
+Podíem rebutjar els caràcters `<` i `>`, eliminar les etiquetes abans de guardar el comentari o utilitzar un sanititzador HTML.
+
+**Per què.**
+
+Vaig optar per rebutjar aquests caràcters perquè els comentaris no necessiten contingut HTML. És una solució senzilla i fàcil de controlar, sense haver d'afegir un procés de neteja que també podria tenir errors.
+
+La validació es fa al servidor, encara que React ja mostri el contingut com a text. Això és important perquè qualsevol usuari podria saltar-se el frontend i enviar peticions directament a l'API. Per tant, la seguretat no pot dependre únicament de les comprovacions del navegador.
+
+**Verificació.**
+
+Ho vaig comprovar amb el test `CommentRequestE08Test` i durant la prova conjunta del 18/12. En enviar `<img src=x onerror=alert(1)>`, el servidor va rebutjar el comentari amb un error de dades no vàlides i no es va executar cap codi.
+
+**Límit.**
+
+La validació també rebutja usos legítims d'aquests caràcters, com ara escriure `x < y`. Acceptem aquesta limitació perquè, en el context dels comentaris de RedLine, prioritzem evitar la introducció de HTML.
+
+
+### N2. Control d'accés compartit amb `EngagementAccess`
+
+**Context.**
+
+RedLine gestiona encàrrecs que poden contenir informació de diferents empreses. Cada usuari només ha de poder accedir als encàrrecs que li corresponen. No podem confiar en l'identificador que arriba a la URL, perquè un usuari podria modificar-lo per intentar consultar informació d'un altre encàrrec.
+
+**Alternatives.**
+
+Una opció era repetir les comprovacions de permisos dins de cada servei. De fet, Hamza havia utilitzat aquest enfocament a R02 amb la seva pròpia funció `canSee`.
+
+**Per què.**
+
+Vaig optar per utilitzar `EngagementAccess` com a classe compartida per centralitzar les comprovacions. Així evitem repetir codi i reduïm el risc que diferents serveis acabin aplicant regles de permisos diferents.
+
+La classe comprova els permisos utilitzant la identitat de la sessió i les dades de l'encàrrec emmagatzemades al servidor, no l'identificador com a prova d'autorització.
+
+També distingim entre dos casos: si l'encàrrec no existeix, retornem `404`; si existeix però l'usuari no hi té accés, retornem `403`. Aquesta distinció facilita identificar el motiu del rebuig des del client, però també revela si un identificador correspon a un recurs existent. És un risc d'exposició d'informació que acceptem en el disseny actual de l'API.
+
+**Verificació.**
+
+Durant la prova conjunta del 18/12 vam provar l'accés amb diferents comptes. L'auditor va intentar consultar i modificar un encàrrec que no tenia assignat, mentre que `client2`, de l'Empresa B, va intentar accedir a informació de l'Empresa A.
+
+En tots dos casos, el servidor va retornar `403` i va impedir les operacions.
+
+**Límit.**
+
+Fins al 21/12 hi havia dues implementacions del control d'accés: la de R02, amb `canSee`, i la de R03, amb `EngagementAccess`. El 21/12 l'Hamza va fer que R02 també fes servir `EngagementAccess`, i ara hi ha una sola regla per a tot l'encàrrec.
+
+
+### N3. Gestió de la cookie i del CSRF des de React
+
+**Context.**
+
+RedLine utilitza sessions gestionades pel servidor per identificar els usuaris. El navegador conserva una cookie de sessió `HttpOnly`, que JavaScript no pot llegir. A més, utilitzem protecció CSRF mitjançant una segona cookie, `XSRF-TOKEN`.
+
+**Alternatives.**
+
+Podíem gestionar les peticions sense separar les dues cookies, però això implicaria exposar la cookie de sessió a JavaScript o no disposar del mecanisme necessari per enviar el token CSRF. També podíem configurar el frontend i el backend en orígens diferents, però això complicaria la gestió de les cookies durant el desenvolupament.
+
+**Per què.**
+
+He mantingut la separació entre les dues cookies perquè tenen funcions diferents. La cookie de sessió és `HttpOnly` per impedir-ne l'accés des de JavaScript. En canvi, `XSRF-TOKEN` ha de ser accessible des del frontend perquè `api.js` pugui llegir-ne el valor i copiar-lo a la capçalera `X-XSRF-TOKEN` en les peticions que modifiquen informació.
+
+Per simplificar la comunicació durant el desenvolupament, utilitzem el proxy de Vite, que redirigeix les peticions de `/api` al backend del port `8080`. Això permet treballar amb les cookies sense haver de gestionar diferents orígens constantment.
+
+**Verificació.**
+
+Durant la prova del 18/12 vam detectar l'error **E1**: després de tancar sessió, el primer intent de tornar a iniciar-la retornava `403`, mentre que el segon funcionava.
+
+La causa identificada va ser que el logout eliminava la cookie `XSRF-TOKEN`. Per tant, el primer login s'enviava sense el token necessari. La resposta `403` generava un token nou i permetia que el segon intent funcionés.
+
+**Límit.**
+
+L'E1 es va corregir el 20/12: abans del `POST` de login, `api.js` fa una petició `GET` a `/api/auth/me` per obtenir una nova cookie CSRF. Depèn del client: si algú crida l'API sense aquest pas, el primer login després de sortir continua donant `403`.
+
+A més, la configuració actual està pensada per al desenvolupament local. Abans de desplegar en producció caldrà activar `cookie.secure=true` a `application.properties`, de manera que les cookies només es transmetin mitjançant HTTPS.
+
+### N4. React amb Vite i proxy cap a l'API
 
 **Context.** L'enunciat diu que React no pot accedir directament a les bases ni al directori de fitxers. Tot ha de passar per l'API.
 
@@ -200,7 +282,7 @@ Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a 
 
 **Límit.** El proxy de Vite només existeix en desenvolupament. Per a la release cal posar la build de React dins de Spring o darrere d'un proxy, i és el que hem de resoldre per a la build.
 
-### N2. Començar la web amb dades de prova
+### N5. Començar la web amb dades de prova
 
 **Context.** Els primers dies el backend encara no tenia endpoints, i no volíem esperar.
 
@@ -214,37 +296,7 @@ Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a 
 
 **Límit.** Amb les dades falses no es veuen els problemes de sessió i CSRF. L'error E1 no el vam trobar fins que vam provar amb el backend de veritat.
 
-### N3. E08: comentaris sense `<` ni `>` i mostrats sempre com a text
-
-**Context.** L'amenaça E08 és un XSS emmagatzemat: un usuari escriu HTML o JavaScript en un comentari i s'executa al navegador d'un altre.
-
-**Alternatives.**
-- Permetre HTML i netejar-lo amb una llibreria (OWASP Java HTML Sanitizer).
-- Escapar-lo en desar.
-- Rebutjar `<` i `>` al servidor i mostrar el text sense interpretar-lo mai.
-
-**Criteri.** Els comentaris no necessiten format. Rebutjar és més simple i més fàcil de provar que netejar, i no depèn que una llibreria ho faci bé. A més, React escapa el text per defecte i no fem servir `dangerouslySetInnerHTML`. Així tenim dues capes.
-
-**Verificació.** `CommentRequestE08Test`. A la prova conjunta, un comentari amb `<script>` va donar 400 i no es va desar.
-
-**Límit.** No es pot escriure un `<` legítim, per exemple "versió < 2.0". Els camps de les vulnerabilitats no tenen aquest filtre i depenen que React escapi el text.
-
-### N4. Control d'accés a l'encàrrec centralitzat (`EngagementAccess`)
-
-**Context.** Les vulnerabilitats i els comentaris pengen d'un encàrrec. Cal comprovar a cada petició que l'usuari el pot veure, sense fiar-se de l'id de l'URL.
-
-**Alternatives.**
-- Repetir la comprovació a cada servei.
-- Expressions `@PreAuthorize` a cada mètode.
-- Una sola classe que carrega l'encàrrec i decideix.
-
-**Criteri.** Un sol lloc és més fàcil de revisar i de provar. La regla és clara: l'ADMIN ho veu tot, el CLIENT només els de la seva organització i l'AUDITOR només els que té assignats. Qualsevol altre rol no veu res (denegar per defecte). Sempre es mira la sessió i la base, mai el que envia el navegador.
-
-**Verificació.** A la prova conjunta, `client2` (Empresa B) va demanar les vulnerabilitats d'un encàrrec de l'Empresa A i va rebre 403.
-
-**Límit.** Un id inexistent dona 404 i un d'aliè dona 403, i això permet saber quins ids existeixen.
-
-### N5. Qui pot crear vulnerabilitats
+### N6. Qui pot crear vulnerabilitats
 
 **Context.** Les vulnerabilitats són el resultat de l'auditoria i només les ha de poder crear qui la fa.
 
@@ -252,7 +304,9 @@ Aquest fitxer l'hem redactat amb ajuda d'IA, amb el permís del professor per a 
 
 **Verificació.** Un client que intenta crear una vulnerabilitat rep 403. A la prova conjunta, l'auditor en va crear una a l'encàrrec que tenia assignat.
 
-**Límit.** Ara es poden crear vulnerabilitats en qualsevol estat, i només hauria de ser possible en `EN_EXECUCIO` (E2). Tampoc es poden marcar com a arreglades (E8).
+**Límit.** Des del 21/12 només es poden crear si l'encàrrec és `EN_EXECUCIO` (E2, `VulnerabilityServiceE2Test`). Encara no es poden marcar com a arreglades (E8).
+
+---
 
 ---
 

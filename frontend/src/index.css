@@ -336,3 +336,13 @@ form select:focus {
   font-size: 12px;
   color: var(--text-2);
 }
+
+/* ---- Botons de canvi d'estat ---- */
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
