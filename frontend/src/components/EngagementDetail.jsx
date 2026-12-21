@@ -3,9 +3,16 @@ import VulnerabilityList from './VulnerabilityList.jsx'
 import VulnerabilityForm from './VulnerabilityForm.jsx'
 import CommentsSection from './CommentsSection.jsx'
 import AssignAuditorsForm from './AssignAuditorsForm.jsx'
+import StatusActions from './StatusActions.jsx'
 
-export default function EngagementDetail({ engagement, onBack, canAddVulnerabilities, canAssignAuditors }) {
-  // L'encarrec pot canviar (per exemple, d'estat en assignar auditors).
+export default function EngagementDetail({
+  engagement,
+  onBack,
+  canAddVulnerabilities,
+  canAssignAuditors,
+  statusActions = [],
+}) {
+  // L'encarrec pot canviar (d'estat o en assignar auditors).
   const [current, setCurrent] = useState(engagement)
   // Quan canvia, la llista de vulnerabilitats es torna a carregar.
   const [reloadKey, setReloadKey] = useState(0)
@@ -19,10 +26,12 @@ export default function EngagementDetail({ engagement, onBack, canAddVulnerabili
       <p>
         Client: {current.clientOrganizationName} · Sistemes: {current.systems} · Estat: {current.status}
       </p>
+      <StatusActions engagement={current} actions={statusActions} onChanged={setCurrent} />
       {canAssignAuditors && <AssignAuditorsForm engagementId={current.id} onAssigned={setCurrent} />}
       <h4>Vulnerabilitats</h4>
       <VulnerabilityList key={reloadKey} engagementId={current.id} />
-      {canAddVulnerabilities && (
+      {/* E2: nomes es poden afegir vulnerabilitats en execucio (el servidor tambe ho comprova). */}
+      {canAddVulnerabilities && current.status === 'EN_EXECUCIO' && (
         <VulnerabilityForm engagementId={current.id} onCreated={() => setReloadKey(reloadKey + 1)} />
       )}
       <CommentsSection engagementId={current.id} />

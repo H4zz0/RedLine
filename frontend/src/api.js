@@ -145,6 +145,18 @@ export async function assignAuditors(engagementId, auditorIds) {
   })
 }
 
+export async function changeStatus(engagementId, status) {
+  if (USE_MOCK) {
+    const { e } = mockCheckAccess(engagementId)
+    e.status = status
+    return e
+  }
+  return request('/engagements/' + engagementId + '/status', {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  })
+}
+
 export async function createEngagement(data) {
   if (USE_MOCK) {
     const u = mockSessionUser
