@@ -11,6 +11,7 @@ export default function EngagementDetail({
   onBack,
   canAddVulnerabilities,
   canAssignAuditors,
+  canMarkFixed = false,
   statusActions = [],
   uploadKinds = [],
 }) {
@@ -34,7 +35,7 @@ export default function EngagementDetail({
         <AssignAuditorsForm engagementId={current.id} onAssigned={setCurrent} />
       )}
       <h4>Vulnerabilitats</h4>
-      <VulnerabilityList key={reloadKey} engagementId={current.id} />
+      <VulnerabilityList key={reloadKey} engagementId={current.id} canMarkFixed={canMarkFixed} />
       {/* E2: nomes es poden afegir vulnerabilitats en execucio (el servidor tambe ho comprova). */}
       {canAddVulnerabilities && current.status === 'EN_EXECUCIO' && (
         <VulnerabilityForm engagementId={current.id} onCreated={() => setReloadKey(reloadKey + 1)} />

@@ -234,6 +234,20 @@ export async function createVulnerability(engagementId, data) {
   })
 }
 
+export async function markVulnerabilityFixed(engagementId, vulnerabilityId) {
+  if (USE_MOCK) {
+    const { u } = mockCheckAccess(engagementId)
+    if (u.role !== 'CLIENT') throw mockError(403, 'No tens permis')
+    const v = mockVulnerabilities.find((x) => x.id === vulnerabilityId && x.engagementId === engagementId)
+    if (!v) throw mockError(404, 'No existeix')
+    v.fixStatus = 'ARREGLADA'
+    return v
+  }
+  return request('/engagements/' + engagementId + '/vulnerabilities/' + vulnerabilityId + '/fix', {
+    method: 'PUT',
+  })
+}
+
 // ---- Comentaris (R03) ----
 
 export async function getComments(engagementId) {
