@@ -7,6 +7,7 @@ export default function EngagementsView({
   canAddVulnerabilities = false,
   canAssignAuditors = false,
   statusActions = [],
+  uploadKinds = [],
 }) {
   const [engagements, setEngagements] = useState([])
   const [error, setError] = useState('')
@@ -29,6 +30,7 @@ export default function EngagementsView({
         canAddVulnerabilities={canAddVulnerabilities}
         canAssignAuditors={canAssignAuditors}
         statusActions={statusActions}
+        uploadKinds={uploadKinds}
       />
     )
   }

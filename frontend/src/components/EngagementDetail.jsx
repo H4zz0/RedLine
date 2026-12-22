@@ -4,6 +4,7 @@ import VulnerabilityForm from './VulnerabilityForm.jsx'
 import CommentsSection from './CommentsSection.jsx'
 import AssignAuditorsForm from './AssignAuditorsForm.jsx'
 import StatusActions from './StatusActions.jsx'
+import FilesSection from './FilesSection.jsx'
 
 export default function EngagementDetail({
   engagement,
@@ -11,6 +12,7 @@ export default function EngagementDetail({
   canAddVulnerabilities,
   canAssignAuditors,
   statusActions = [],
+  uploadKinds = [],
 }) {
   // L'encarrec pot canviar (d'estat o en assignar auditors).
   const [current, setCurrent] = useState(engagement)
@@ -34,6 +36,7 @@ export default function EngagementDetail({
       {canAddVulnerabilities && current.status === 'EN_EXECUCIO' && (
         <VulnerabilityForm engagementId={current.id} onCreated={() => setReloadKey(reloadKey + 1)} />
       )}
+      <FilesSection engagementId={current.id} uploadKinds={uploadKinds} />
       <CommentsSection engagementId={current.id} />
     </section>
   )

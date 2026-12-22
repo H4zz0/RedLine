@@ -18,7 +18,8 @@ export function setOnUnauthorized(callback) {
 }
 
 async function request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  // Amb FormData (fitxers) no posem Content-Type: el navegador hi posa multipart amb el separador.
+  const headers = options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }
   // Si el servidor ens ha donat un token CSRF, l'enviem a les peticions que modifiquen coses.
   const csrf = readCookie('XSRF-TOKEN')
   if (csrf && options.method && options.method !== 'GET') {
@@ -155,6 +156,29 @@ export async function changeStatus(engagementId, status) {
     method: 'PUT',
     body: JSON.stringify({ status }),
   })
+}
+
+// ---- Fitxers (R04) ----
+
+export async function getFiles(engagementId) {
+  if (USE_MOCK) {
+    mockCheckAccess(engagementId)
+    return []
+  }
+  return request('/engagements/' + engagementId + '/files')
+}
+
+export async function uploadFile(engagementId, kind, file) {
+  if (USE_MOCK) throw mockError(400, 'Els fitxers no funcionen en mode mostra')
+  const form = new FormData()
+  form.append('file', file)
+  form.append('kind', kind)
+  return request('/engagements/' + engagementId + '/files', { method: 'POST', body: form })
+}
+
+// La baixada la fa el navegador amb un enllac normal. El servidor comprova el propietari (E04).
+export function fileDownloadUrl(fileId) {
+  return '/api/files/' + fileId
 }
 
 export async function createEngagement(data) {

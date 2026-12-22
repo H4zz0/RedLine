@@ -346,3 +346,13 @@ form select:focus {
   gap: 8px;
   margin: 12px 0;
 }
+
+/* ---- Enllacos (baixar fitxers) ---- */
+
+a {
+  color: #ff6b6b;
+}
+
+a:hover {
+  color: #ffd6dc;
+}
