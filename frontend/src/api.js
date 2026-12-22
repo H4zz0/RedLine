@@ -146,6 +146,14 @@ export async function assignAuditors(engagementId, auditorIds) {
   })
 }
 
+// Nomes l'admin. El servidor torna nomes id i correu (E5).
+export async function getAuditors() {
+  if (USE_MOCK) {
+    return mockUsers.filter((u) => u.role === 'AUDITOR').map((u) => ({ id: u.id, email: u.email }))
+  }
+  return request('/users?role=AUDITOR')
+}
+
 export async function changeStatus(engagementId, status) {
   if (USE_MOCK) {
     const { e } = mockCheckAccess(engagementId)

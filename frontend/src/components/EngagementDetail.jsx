@@ -29,7 +29,10 @@ export default function EngagementDetail({
         Client: {current.clientOrganizationName} · Sistemes: {current.systems} · Estat: {current.status}
       </p>
       <StatusActions engagement={current} actions={statusActions} onChanged={setCurrent} />
-      {canAssignAuditors && <AssignAuditorsForm engagementId={current.id} onAssigned={setCurrent} />}
+      {/* E4: nomes es pot assignar en SOLICITAT (el servidor tambe ho comprova). */}
+      {canAssignAuditors && current.status === 'SOLICITAT' && (
+        <AssignAuditorsForm engagementId={current.id} onAssigned={setCurrent} />
+      )}
       <h4>Vulnerabilitats</h4>
       <VulnerabilityList key={reloadKey} engagementId={current.id} />
       {/* E2: nomes es poden afegir vulnerabilitats en execucio (el servidor tambe ho comprova). */}

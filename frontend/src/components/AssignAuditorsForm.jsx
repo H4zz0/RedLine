@@ -1,28 +1,32 @@
-import { useState } from 'react'
-import { assignAuditors } from '../api.js'
+import { useEffect, useState } from 'react'
+import { assignAuditors, getAuditors } from '../api.js'
 
 export default function AssignAuditorsForm({ engagementId, onAssigned }) {
-  const [ids, setIds] = useState('')
+  const [auditors, setAuditors] = useState([])
+  const [auditorId, setAuditorId] = useState('')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
+
+  // E5: la llista d'auditors ve del servidor, ja no cal escriure l'id a ma.
+  useEffect(() => {
+    getAuditors()
+      .then((list) => {
+        setAuditors(list)
+        if (list.length > 0) setAuditorId(String(list[0].id))
+      })
+      .catch((err) => setError(err.message))
+  }, [])
 
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
-    const auditorIds = ids
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s !== '')
-      .map(Number)
-    if (auditorIds.length === 0 || auditorIds.some((n) => !Number.isInteger(n) || n <= 0)) {
-      setError("Escriu els ids dels auditors separats per comes, per exemple: 3")
+    if (!auditorId) {
+      setError('Tria un auditor.')
       return
     }
     setSending(true)
     try {
-      const updated = await assignAuditors(engagementId, auditorIds)
-      setIds('')
-      onAssigned(updated)
+      onAssigned(await assignAuditors(engagementId, [Number(auditorId)]))
     } catch (err) {
       setError(err.message)
     } finally {
@@ -32,12 +36,22 @@ export default function AssignAuditorsForm({ engagementId, onAssigned }) {
 
   return (
     <form className="inline-form" onSubmit={handleSubmit}>
-      <h4>Assignar auditors</h4>
-      <label>
-        Ids dels auditors (separats per comes)
-        <input value={ids} onChange={(e) => setIds(e.target.value)} required />
-      </label>
-      <button type="submit" disabled={sending}>
+      <h4>Assignar auditor</h4>
+      {auditors.length === 0 ? (
+        <p>No hi ha cap auditor disponible.</p>
+      ) : (
+        <label>
+          Auditor
+          <select value={auditorId} onChange={(e) => setAuditorId(e.target.value)}>
+            {auditors.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.email}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button type="submit" disabled={sending || auditors.length === 0}>
         Assignar
       </button>
       {error && <p role="alert">{error}</p>}
