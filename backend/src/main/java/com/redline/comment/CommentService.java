@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.redline.access.EngagementAccess;
+import com.redline.model.audit.AuditResult;
+import com.redline.model.audit.AuditService;
 import com.redline.model.entity.Comment;
 import com.redline.model.entity.Engagement;
 import com.redline.model.entity.User;
@@ -20,11 +22,14 @@ public class CommentService {
     private final CommentRepository comments;
     private final UserRepository users;
     private final EngagementAccess access;
+    private final AuditService audit;
 
-    public CommentService(CommentRepository comments, UserRepository users, EngagementAccess access) {
+    public CommentService(CommentRepository comments, UserRepository users, EngagementAccess access,
+            AuditService audit) {
         this.comments = comments;
         this.users = users;
         this.access = access;
+        this.audit = audit;
     }
 
     // Client de l'encarrec, auditor assignat o admin. Si no: 403.
@@ -43,6 +48,8 @@ public class CommentService {
         User author = users.findById(user.id())
                 .orElseThrow(() -> new AccessDeniedException("Usuari desconegut"));
         Comment saved = comments.save(new Comment(engagement, author, request.body().trim()));
+        // E6: nomes els ids, mai el text del comentari.
+        audit.log("COMMENT_CREATE", AuditResult.OK, user.id(), engagementId, saved.getId(), null);
         return CommentResponse.from(saved);
     }
 }
