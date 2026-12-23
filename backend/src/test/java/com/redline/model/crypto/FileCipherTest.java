@@ -81,6 +81,14 @@ class FileCipherTest {
 		assertThatThrownBy(() -> new FileCipher(" ")).isInstanceOf(IllegalStateException.class);
 	}
 
+	@Test
+	void unaClauNoValidaNoSurtAlMissatgeDError() {
+		assertThatThrownBy(() -> new FileCipher("clau-secreta-mal-copiada"))
+				.isInstanceOf(IllegalStateException.class)
+				.hasNoCause()
+				.hasMessageNotContaining("clau-secreta");
+	}
+
 	private static String newKeyset() throws GeneralSecurityException {
 		KeysetHandle handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM);
 		return TinkJsonProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get());

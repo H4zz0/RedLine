@@ -12,13 +12,22 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.google.crypto.tink.InsecureSecretKeyAccess;
+import com.google.crypto.tink.KeysetHandle;
+import com.google.crypto.tink.TinkJsonProtoKeysetFormat;
+import com.google.crypto.tink.aead.AeadConfig;
+import com.google.crypto.tink.aead.PredefinedAeadParameters;
+import com.redline.model.crypto.FileCipher;
 import com.redline.model.entity.Engagement;
 import com.redline.model.entity.FileKind;
 import com.redline.model.entity.FileRecord;
@@ -46,14 +55,33 @@ class FileStorageServiceTest {
 	private User user;
 
 	@BeforeEach
-	void setUp() {
+	void setUp() throws GeneralSecurityException {
 		fileRecords = mock(FileRecordRepository.class);
-		when(fileRecords.save(any(FileRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
-		storage = new FileStorageService(fileRecords, storageDir.toString(), QUOTA);
+		AtomicLong nextId = new AtomicLong(1);
+		when(fileRecords.save(any(FileRecord.class)))
+				.thenAnswer(invocation -> withId(invocation.getArgument(0), nextId.getAndIncrement()));
+		storage = new FileStorageService(fileRecords, new FileCipher(newKeyset()), storageDir.toString(), QUOTA);
 
 		Organization empresaA = new Organization("Empresa A", OrganizationType.CLIENT);
 		user = new User(empresaA, "client@redline.test", "hash", UserRole.CLIENT);
-		engagement = new Engagement(empresaA, user, "Aplicacio web", "Portal", null, null);
+		engagement = withId(new Engagement(empresaA, user, "Aplicacio web", "Portal", null, null), 1L);
+	}
+
+	// La clau es genera a cada execucio: al repositori no n'hi ha cap.
+	private static String newKeyset() throws GeneralSecurityException {
+		AeadConfig.register();
+		KeysetHandle handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM);
+		return TinkJsonProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get());
+	}
+
+	// Les entitats no tenen setId perque l'id el posa la base; a la prova el posem a ma.
+	private static <T> T withId(T entity, Long id) {
+		ReflectionTestUtils.setField(entity, "id", id);
+		return entity;
+	}
+
+	private Path onDisk(FileRecord fileRecord) {
+		return storageDir.resolve(fileRecord.getInternalName().toString());
 	}
 
 	private void assertRejected(Reason reason, FileKind kind, String name, byte[] content) throws IOException {
@@ -71,14 +99,60 @@ class FileStorageServiceTest {
 	void desaElFitxerAmbNomUuidIMetadades() throws IOException {
 		FileRecord saved = storage.store(engagement, FileKind.INFORME, "informe final.pdf", PDF, user);
 
-		Path onDisk = storageDir.resolve(saved.getInternalName().toString());
-		assertThat(onDisk).exists();
-		assertThat(Files.readAllBytes(onDisk)).isEqualTo(PDF);
+		assertThat(onDisk(saved)).exists();
 		assertThat(saved.getOriginalName()).isEqualTo("informe final.pdf");
 		assertThat(saved.getMimeType()).isEqualTo("application/pdf");
 		assertThat(saved.getSizeBytes()).isEqualTo(PDF.length);
 		assertThat(saved.getSha256()).hasSize(64).isEqualTo(FileStorageService.sha256(PDF));
 		assertThat(storage.read(saved)).isEqualTo(PDF);
+	}
+
+	@Test
+	void lInformeILEvidenciaEsDesenXifrats() throws IOException {
+		byte[] text = "contrasenya trobada al servidor".getBytes(StandardCharsets.UTF_8);
+		FileRecord informe = storage.store(engagement, FileKind.INFORME, "informe.pdf", PDF, user);
+		FileRecord evidencia = storage.store(engagement, FileKind.EVIDENCIA, "notes.txt", text, user);
+
+		assertThat(Files.readString(onDisk(informe), StandardCharsets.ISO_8859_1)).doesNotContain("%PDF", "prova");
+		assertThat(Files.readString(onDisk(evidencia), StandardCharsets.ISO_8859_1)).doesNotContain("contrasenya");
+		assertThat(storage.read(informe)).isEqualTo(PDF);
+		assertThat(storage.read(evidencia)).isEqualTo(text);
+	}
+
+	@Test
+	void lAutoritzacioEsDesaSenseXifrar() throws IOException {
+		FileRecord saved = storage.store(engagement, FileKind.AUTORITZACIO, "autoritzacio.pdf", PDF, user);
+
+		assertThat(Files.readAllBytes(onDisk(saved))).isEqualTo(PDF);
+		assertThat(storage.read(saved)).isEqualTo(PDF);
+	}
+
+	@Test
+	void unFitxerAlteratAlDiscNoEsPotLlegir() throws IOException {
+		FileRecord saved = storage.store(engagement, FileKind.INFORME, "informe.pdf", PDF, user);
+		byte[] altered = Files.readAllBytes(onDisk(saved));
+		altered[altered.length - 1] ^= 1;
+		Files.write(onDisk(saved), altered);
+
+		assertThatThrownBy(() -> storage.read(saved)).isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void unFitxerSubstituitPerUnSenseXifrarNoEsPotLlegir() throws IOException {
+		FileRecord saved = storage.store(engagement, FileKind.INFORME, "informe.pdf", PDF, user);
+		Files.write(onDisk(saved), PDF);
+
+		assertThatThrownBy(() -> storage.read(saved)).isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void unFitxerMogutAUnAltreEncarrecNoEsPotLlegir() throws IOException {
+		Engagement other = withId(new Engagement(engagement.getClientOrg(), user, "Xarxa", "Oficina", null, null), 2L);
+		FileRecord first = storage.store(engagement, FileKind.INFORME, "informe.pdf", PDF, user);
+		FileRecord second = storage.store(other, FileKind.INFORME, "informe.pdf", PDF, user);
+		Files.write(onDisk(second), Files.readAllBytes(onDisk(first)));
+
+		assertThatThrownBy(() -> storage.read(second)).isInstanceOf(IllegalStateException.class);
 	}
 
 	@Test
