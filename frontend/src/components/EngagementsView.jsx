@@ -6,7 +6,9 @@ import EngagementDetail from './EngagementDetail.jsx'
 export default function EngagementsView({
   canAddVulnerabilities = false,
   canAssignAuditors = false,
+  canMarkFixed = false,
   statusActions = [],
+  uploadKinds = [],
 }) {
   const [engagements, setEngagements] = useState([])
   const [error, setError] = useState('')
@@ -28,7 +30,9 @@ export default function EngagementsView({
         onBack={() => setSelected(null)}
         canAddVulnerabilities={canAddVulnerabilities}
         canAssignAuditors={canAssignAuditors}
+        canMarkFixed={canMarkFixed}
         statusActions={statusActions}
+        uploadKinds={uploadKinds}
       />
     )
   }

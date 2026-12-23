@@ -18,7 +18,8 @@ export function setOnUnauthorized(callback) {
 }
 
 async function request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  // Amb FormData (fitxers) no posem Content-Type: el navegador hi posa multipart amb el separador.
+  const headers = options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }
   // Si el servidor ens ha donat un token CSRF, l'enviem a les peticions que modifiquen coses.
   const csrf = readCookie('XSRF-TOKEN')
   if (csrf && options.method && options.method !== 'GET') {
@@ -145,6 +146,14 @@ export async function assignAuditors(engagementId, auditorIds) {
   })
 }
 
+// Nomes l'admin. El servidor torna nomes id i correu (E5).
+export async function getAuditors() {
+  if (USE_MOCK) {
+    return mockUsers.filter((u) => u.role === 'AUDITOR').map((u) => ({ id: u.id, email: u.email }))
+  }
+  return request('/users?role=AUDITOR')
+}
+
 export async function changeStatus(engagementId, status) {
   if (USE_MOCK) {
     const { e } = mockCheckAccess(engagementId)
@@ -155,6 +164,29 @@ export async function changeStatus(engagementId, status) {
     method: 'PUT',
     body: JSON.stringify({ status }),
   })
+}
+
+// ---- Fitxers (R04) ----
+
+export async function getFiles(engagementId) {
+  if (USE_MOCK) {
+    mockCheckAccess(engagementId)
+    return []
+  }
+  return request('/engagements/' + engagementId + '/files')
+}
+
+export async function uploadFile(engagementId, kind, file) {
+  if (USE_MOCK) throw mockError(400, 'Els fitxers no funcionen en mode mostra')
+  const form = new FormData()
+  form.append('file', file)
+  form.append('kind', kind)
+  return request('/engagements/' + engagementId + '/files', { method: 'POST', body: form })
+}
+
+// La baixada la fa el navegador amb un enllac normal. El servidor comprova el propietari (E04).
+export function fileDownloadUrl(fileId) {
+  return '/api/files/' + fileId
 }
 
 export async function createEngagement(data) {
@@ -199,6 +231,20 @@ export async function createVulnerability(engagementId, data) {
   return request('/engagements/' + engagementId + '/vulnerabilities', {
     method: 'POST',
     body: JSON.stringify(data),
+  })
+}
+
+export async function markVulnerabilityFixed(engagementId, vulnerabilityId) {
+  if (USE_MOCK) {
+    const { u } = mockCheckAccess(engagementId)
+    if (u.role !== 'CLIENT') throw mockError(403, 'No tens permis')
+    const v = mockVulnerabilities.find((x) => x.id === vulnerabilityId && x.engagementId === engagementId)
+    if (!v) throw mockError(404, 'No existeix')
+    v.fixStatus = 'ARREGLADA'
+    return v
+  }
+  return request('/engagements/' + engagementId + '/vulnerabilities/' + vulnerabilityId + '/fix', {
+    method: 'PUT',
   })
 }
 

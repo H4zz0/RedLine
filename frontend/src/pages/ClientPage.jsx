@@ -23,7 +23,12 @@ export default function ClientPage() {
       ) : (
         <button onClick={() => setShowForm(true)}>Demanar auditoria</button>
       )}
-      <EngagementsView key={reloadKey} statusActions={CLIENT_ACTIONS} />
+      <EngagementsView
+        key={reloadKey}
+        canMarkFixed
+        statusActions={CLIENT_ACTIONS}
+        uploadKinds={['AUTORITZACIO']}
+      />
     </section>
   )
 }
