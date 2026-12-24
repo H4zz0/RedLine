@@ -6,19 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.google.crypto.tink.InsecureSecretKeyAccess;
-import com.google.crypto.tink.KeysetHandle;
-import com.google.crypto.tink.TinkJsonProtoKeysetFormat;
-import com.google.crypto.tink.aead.AeadConfig;
-import com.google.crypto.tink.aead.PredefinedAeadParameters;
-
 /**
  * Control C01: confidencialitat i integritat dels fitxers al disc.
- * La clau es genera a cada execucio: al repositori no n'hi ha cap.
  */
 class FileCipherTest {
 
@@ -27,14 +19,9 @@ class FileCipherTest {
 
 	private FileCipher cipher;
 
-	@BeforeAll
-	static void registerTink() throws GeneralSecurityException {
-		AeadConfig.register();
-	}
-
 	@BeforeEach
 	void setUp() throws GeneralSecurityException {
-		cipher = new FileCipher(newKeyset());
+		cipher = new FileCipher(TestKeysets.newKeyset());
 	}
 
 	@Test
@@ -71,7 +58,7 @@ class FileCipherTest {
 	@Test
 	void ambUnaAltraClauNoEsPotDesxifrar() throws GeneralSecurityException {
 		byte[] encrypted = cipher.encrypt(PLAIN, AAD);
-		FileCipher other = new FileCipher(newKeyset());
+		FileCipher other = new FileCipher(TestKeysets.newKeyset());
 
 		assertThatThrownBy(() -> other.decrypt(encrypted, AAD)).isInstanceOf(GeneralSecurityException.class);
 	}
@@ -87,10 +74,5 @@ class FileCipherTest {
 				.isInstanceOf(IllegalStateException.class)
 				.hasNoCause()
 				.hasMessageNotContaining("clau-secreta");
-	}
-
-	private static String newKeyset() throws GeneralSecurityException {
-		KeysetHandle handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM);
-		return TinkJsonProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get());
 	}
 }

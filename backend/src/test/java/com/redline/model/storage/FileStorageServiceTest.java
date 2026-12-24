@@ -22,12 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.google.crypto.tink.InsecureSecretKeyAccess;
-import com.google.crypto.tink.KeysetHandle;
-import com.google.crypto.tink.TinkJsonProtoKeysetFormat;
-import com.google.crypto.tink.aead.AeadConfig;
-import com.google.crypto.tink.aead.PredefinedAeadParameters;
 import com.redline.model.crypto.FileCipher;
+import com.redline.model.crypto.TestKeysets;
 import com.redline.model.entity.Engagement;
 import com.redline.model.entity.FileKind;
 import com.redline.model.entity.FileRecord;
@@ -60,18 +56,11 @@ class FileStorageServiceTest {
 		AtomicLong nextId = new AtomicLong(1);
 		when(fileRecords.save(any(FileRecord.class)))
 				.thenAnswer(invocation -> withId(invocation.getArgument(0), nextId.getAndIncrement()));
-		storage = new FileStorageService(fileRecords, new FileCipher(newKeyset()), storageDir.toString(), QUOTA);
+		storage = new FileStorageService(fileRecords, new FileCipher(TestKeysets.newKeyset()), storageDir.toString(), QUOTA);
 
 		Organization empresaA = new Organization("Empresa A", OrganizationType.CLIENT);
 		user = new User(empresaA, "client@redline.test", "hash", UserRole.CLIENT);
 		engagement = withId(new Engagement(empresaA, user, "Aplicacio web", "Portal", null, null), 1L);
-	}
-
-	// La clau es genera a cada execucio: al repositori no n'hi ha cap.
-	private static String newKeyset() throws GeneralSecurityException {
-		AeadConfig.register();
-		KeysetHandle handle = KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM);
-		return TinkJsonProtoKeysetFormat.serializeKeyset(handle, InsecureSecretKeyAccess.get());
 	}
 
 	// Les entitats no tenen setId perque l'id el posa la base; a la prova el posem a ma.

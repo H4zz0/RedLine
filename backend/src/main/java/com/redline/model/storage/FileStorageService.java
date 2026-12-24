@@ -68,44 +68,12 @@ public class FileStorageService {
 	 */
 	@Transactional
 	public FileRecord store(Engagement engagement, FileKind kind, String originalName, byte[] content, User uploadedBy) {
-		if (content == null || content.length == 0) {
-			throw new FileRejectedException(Reason.EMPTY);
-		}
-		if (content.length > MAX_FILE_BYTES) {
-			throw new FileRejectedException(Reason.TOO_LARGE);
-		}
-
 		String cleanName = cleanOriginalName(originalName);
-		AllowedFileType type = AllowedFileType.fromFileName(cleanName)
-				.filter(t -> AllowedFileType.allowedFor(kind).contains(t))
-				.orElseThrow(() -> new FileRejectedException(Reason.TYPE_NOT_ALLOWED));
-		if (!type.matches(content)) {
-			throw new FileRejectedException(Reason.CONTENT_MISMATCH);
-		}
-
-		long used = fileRecords.sumSizeByOrganizationId(engagement.getClientOrg().getId());
-		if (used + content.length > organizationQuotaBytes) {
-			throw new FileRejectedException(Reason.QUOTA_EXCEEDED);
-		}
+		AllowedFileType type = validate(engagement, kind, cleanName, content);
 
 		FileRecord saved = fileRecords.save(new FileRecord(engagement, kind, UUID.randomUUID(), cleanName,
 				type.mimeType(), content.length, sha256(content), uploadedBy));
-		byte[] toWrite = isEncrypted(kind) ? encrypt(content, saved) : content;
-
-		Path target = pathFor(saved.getInternalName());
-		try {
-			// CREATE_NEW: si per algun motiu ja existis, falla en lloc de sobreescriure.
-			Files.write(target, toWrite, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-		}
-		catch (FileAlreadyExistsException e) {
-			// Aquest fitxer ja hi era: no s'ha d'esborrar.
-			throw new UncheckedIOException("No s'ha pogut desar el fitxer", e);
-		}
-		catch (IOException e) {
-			// Si l'escriptura queda a mitges, no deixem un fitxer orfe al disc.
-			deleteQuietly(target);
-			throw new UncheckedIOException("No s'ha pogut desar el fitxer", e);
-		}
+		write(pathFor(saved.getInternalName()), isEncrypted(kind) ? encrypt(content, saved) : content);
 		return saved;
 	}
 
@@ -119,6 +87,45 @@ public class FileStorageService {
 			throw new UncheckedIOException("No s'ha pogut llegir el fitxer", e);
 		}
 		return isEncrypted(fileRecord.getKind()) ? decrypt(onDisk, fileRecord) : onDisk;
+	}
+
+	/** Mida, tipus (extensio + primers bytes) i quota. Torna el tipus detectat. */
+	private AllowedFileType validate(Engagement engagement, FileKind kind, String cleanName, byte[] content) {
+		if (content == null || content.length == 0) {
+			throw new FileRejectedException(Reason.EMPTY);
+		}
+		if (content.length > MAX_FILE_BYTES) {
+			throw new FileRejectedException(Reason.TOO_LARGE);
+		}
+
+		AllowedFileType type = AllowedFileType.fromFileName(cleanName)
+				.filter(t -> AllowedFileType.allowedFor(kind).contains(t))
+				.orElseThrow(() -> new FileRejectedException(Reason.TYPE_NOT_ALLOWED));
+		if (!type.matches(content)) {
+			throw new FileRejectedException(Reason.CONTENT_MISMATCH);
+		}
+
+		long used = fileRecords.sumSizeByOrganizationId(engagement.getClientOrg().getId());
+		if (used + content.length > organizationQuotaBytes) {
+			throw new FileRejectedException(Reason.QUOTA_EXCEEDED);
+		}
+		return type;
+	}
+
+	private static void write(Path target, byte[] bytes) {
+		try {
+			// CREATE_NEW: si per algun motiu ja existis, falla en lloc de sobreescriure.
+			Files.write(target, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+		}
+		catch (FileAlreadyExistsException e) {
+			// Aquest fitxer ja hi era: no s'ha d'esborrar.
+			throw new UncheckedIOException("No s'ha pogut desar el fitxer", e);
+		}
+		catch (IOException e) {
+			// Si l'escriptura queda a mitges, no deixem un fitxer orfe al disc.
+			deleteQuietly(target);
+			throw new UncheckedIOException("No s'ha pogut desar el fitxer", e);
+		}
 	}
 
 	/** L'autoritzacio no es xifra: C01 protegeix els resultats de l'auditoria. */
