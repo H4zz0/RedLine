@@ -2,6 +2,7 @@ package com.redline.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -42,9 +43,11 @@ public class SecurityConfig {
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
-                // Per defecte tot exigeix sessio. Nomes el login i el token de prova son oberts.
+                // Per defecte tot exigeix sessio. Nomes el login, el token de prova i els fitxers estatics
+                // de la web (la build de React) son oberts: sense ells no es podria carregar la pantalla de login.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
