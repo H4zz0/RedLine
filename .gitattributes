@@ -1,0 +1,2 @@
+# Els scripts de Linux sempre amb salts de linia LF, encara que es facin commits des de Windows.
+*.sh text eol=lf
