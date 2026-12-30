@@ -11,7 +11,7 @@ export default function AuditorPage() {
     <section>
       <h2>Encarrecs assignats</h2>
       {/* Nomes l'auditor veu el formulari. Igualment, el servidor ho torna a comprovar (403). */}
-      <EngagementsView canAddVulnerabilities statusActions={AUDITOR_ACTIONS} />
+      <EngagementsView canAddVulnerabilities statusActions={AUDITOR_ACTIONS} uploadKinds={['EVIDENCIA', 'INFORME']} />
     </section>
   )
 }
