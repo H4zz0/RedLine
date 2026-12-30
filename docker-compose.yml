@@ -1,0 +1,27 @@
+# PostgreSQL local amb les dues bases (app_db i audit_db) ja creades.
+# Les contrasenyes surten del fitxer .env (copia de .env.example), que no es puja mai al repo.
+#   docker compose up -d
+# Els scripts d'inici nomes s'executen la primera vegada (volum buit). Per comencar de zero:
+#   docker compose down -v
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: redline-db
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD al .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD al .env}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Falta AUDIT_DB_PASSWORD al .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - redline-pgdata:/var/lib/postgresql/data
+      - ./backend/db:/redline-db:ro
+      - ./backend/db/docker/init.sh:/docker-entrypoint-initdb.d/00-redline.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d audit_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  redline-pgdata:

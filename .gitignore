@@ -7,6 +7,9 @@ target/
 node_modules/
 dist/
 build/
+# La build de la release (build/ de l'arrel) si que es puja, tal com demana l'enunciat.
+!/build/
+!/build/**
 
 # Secrets i configuracio local
 .env
